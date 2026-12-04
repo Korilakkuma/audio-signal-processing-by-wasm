@@ -22,11 +22,7 @@ extern "C" {
 
 // 2^{n}
 static inline int pow2(const int n) {
-  if (n == 0) {
-    return 1;
-  }
-
-  return 2 << (n - 1);
+  return 1 << n;
 }
 
 static inline void swap(float *const reals, float *const imags, const int i, const size_t k) {
@@ -88,7 +84,6 @@ EMSCRIPTEN_KEEPALIVE
 void FFT(const size_t size) {
   int number_of_stages = (int)log2f((float)size);
 
-#ifdef __WASM_SIMD128_H
   for (int stage = 1; stage <= number_of_stages; stage++) {
     for (int i = 0; i < pow2(stage - 1); i++) {
       int rest = number_of_stages - stage;
@@ -106,6 +101,7 @@ void FFT(const size_t size) {
         float w_real = cosf(w / size);
         float w_imag = 0.0f - sinf(w / size);
 
+#ifdef __WASM_SIMD128_H
         v128_t v1 = wasm_f32x4_make(e_real, e_imag,  (w_real * (e_real - o_real)), (w_real * (e_imag - o_imag)));
         v128_t v2 = wasm_f32x4_make(o_real, o_imag, -(w_imag * (e_imag - o_imag)), (w_imag * (e_real - o_real)));
 
@@ -125,27 +121,7 @@ void FFT(const size_t size) {
           reals[m] = wasm_f32x4_extract_lane(v_sub, 0);
           imags[m] = wasm_f32x4_extract_lane(v_sub, 1);
         }
-      }
-    }
-  }
 #else
-  for (int stage = 1; stage <= number_of_stages; stage++) {
-    for (int i = 0; i < pow2(stage - 1); i++) {
-      int rest = number_of_stages - stage;
-
-      for (int j = 0; j < pow2(rest); j++) {
-        int n = i * pow2(rest + 1) + j;
-        int m = pow2(rest) + n;
-
-        float w = 2.0f * M_PI * j * pow2(stage - 1);
-
-        float e_real = reals[n];
-        float e_imag = imags[n];
-        float o_real = reals[m];
-        float o_imag = imags[m];
-        float w_real = cosf(w / size);
-        float w_imag = 0.0f - sinf(w / size);
-
         if (stage < number_of_stages) {
           reals[n] = e_real + o_real;
           imags[n] = e_imag + o_imag;
@@ -157,10 +133,10 @@ void FFT(const size_t size) {
           reals[m] = e_real - o_real;
           imags[m] = e_imag - o_imag;
         }
+#endif
       }
     }
   }
-#endif
 
   size_t *index = (size_t *)calloc(size, sizeof(size_t));
 
@@ -206,6 +182,27 @@ void IFFT(const size_t size) {
         float w_real = cosf(w / size);
         float w_imag = sinf(w / size);
 
+#ifdef __WASM_SIMD128_H
+        v128_t v1 = wasm_f32x4_make(e_real, e_imag,  (w_real * (e_real - o_real)), (w_real * (e_imag - o_imag)));
+        v128_t v2 = wasm_f32x4_make(o_real, o_imag, -(w_imag * (e_imag - o_imag)), (w_imag * (e_real - o_real)));
+
+        if (stage < number_of_stages) {
+          v128_t v = wasm_f32x4_add(v1, v2);
+
+          reals[n] = wasm_f32x4_extract_lane(v, 0);
+          imags[n] = wasm_f32x4_extract_lane(v, 1);
+          reals[m] = wasm_f32x4_extract_lane(v, 2);
+          imags[m] = wasm_f32x4_extract_lane(v, 3);
+        } else {
+          v128_t v_add = wasm_f32x4_add(v1, v2);
+          v128_t v_sub = wasm_f32x4_sub(v1, v2);
+
+          reals[n] = wasm_f32x4_extract_lane(v_add, 0);
+          imags[n] = wasm_f32x4_extract_lane(v_add, 1);
+          reals[m] = wasm_f32x4_extract_lane(v_sub, 0);
+          imags[m] = wasm_f32x4_extract_lane(v_sub, 1);
+        }
+#else
         if (stage < number_of_stages) {
           reals[n] = e_real + o_real;
           imags[n] = e_imag + o_imag;
@@ -217,6 +214,7 @@ void IFFT(const size_t size) {
           reals[m] = e_real - o_real;
           imags[m] = e_imag - o_imag;
         }
+#endif
       }
     }
   }
