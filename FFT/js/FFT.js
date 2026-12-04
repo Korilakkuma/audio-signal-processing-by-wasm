@@ -4,11 +4,7 @@ const HAMMING     = 2;
 
 // 2^{n}
 function pow2(n) {
-  if (n == 0) {
-    return 1;
-  }
-
-  return 2 << (n - 1);
+  return 1 << n;
 }
 
 function swap(reals, imags, i, k) {

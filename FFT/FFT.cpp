@@ -21,11 +21,7 @@ extern "C" {
 
 // 2^{n}
 static inline int pow2(const int n) {
-  if (n == 0) {
-    return 1;
-  }
-
-  return 2 << (n - 1);
+  return 1 << n;
 }
 
 static inline void swap(float *const reals, float *const imags, const int i, const int k) {
